@@ -3,15 +3,18 @@ import {
   Component,
   OnDestroy,
   OnInit,
+  ViewChild,
   signal,
   computed,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { GalleryDetail, Photo } from '../models';
 import { ApiService } from '../services/api.service';
+import { AuthService } from '../services/auth.service';
 import { ThemeService } from '../services/theme.service';
+import { TurnstileComponent } from '../components/turnstile.component';
 import { CommentsComponent } from '../components/comments.component';
 import { LightboxComponent } from '../components/lightbox.component';
 import { PhotoStatsComponent } from '../components/photo-stats.component';
@@ -24,6 +27,8 @@ import { PhotoComponent } from '../components/photo.component';
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
+    TurnstileComponent,
     LightboxComponent,
     RevealDirective,
     PhotoComponent,
@@ -46,31 +51,38 @@ import { PhotoComponent } from '../components/photo.component';
         </a>
       </header>
 
-      <!-- Password gate for locked galleries -->
-      <section class="gate" *ngIf="g.locked" role="dialog" aria-label="Password required">
+      <!-- Password page for locked galleries — no account needed -->
+      <section class="gate" *ngIf="g.locked" aria-labelledby="gate-title">
         <div class="gate-card">
           <span class="gate-icon" aria-hidden="true">🔒</span>
-          <h2>This gallery is private.</h2>
+          <h2 id="gate-title">This gallery is password protected.</h2>
           <p class="muted">
-            Enter the password shared with you to view it.
+            Enter the password you were given to see the photos. No account needed.
           </p>
           <form (ngSubmit)="submitUnlock()" class="gate-form">
+            <label class="sr-only" for="gallery-pw">Gallery password</label>
             <input
+              id="gallery-pw"
               type="password"
               [(ngModel)]="password"
               name="password"
               placeholder="Password"
               [disabled]="unlocking()"
-              autocomplete="off"
-              #pwInput
+              autocomplete="current-password"
               (input)="unlockError.set('')"
               required
             />
-            <button class="btn-accent" type="submit" [disabled]="!password || unlocking()">
+            <button
+              class="btn-accent"
+              type="submit"
+              [disabled]="!password || unlocking() || captcha === null"
+            >
               {{ unlocking() ? 'Checking…' : 'Unlock' }}
             </button>
           </form>
-          <p class="gate-err" *ngIf="unlockError()">{{ unlockError() }}</p>
+          <app-turnstile class="gate-captcha" (token)="captcha = $event"></app-turnstile>
+          <p class="gate-err" *ngIf="unlockError()" role="alert">{{ unlockError() }}</p>
+          <p class="gate-foot">You'll stay unlocked on this device.</p>
         </div>
       </section>
 
@@ -211,7 +223,14 @@ import { PhotoComponent } from '../components/photo.component';
     </div>
 
     <p class="hint" *ngIf="loading()">loading…</p>
-    <p class="hint" *ngIf="notFound()">Gallery not found.</p>
+    <div class="hint" *ngIf="notFound()">
+      <p>Gallery not found.</p>
+      <p *ngIf="!auth.isLoggedIn()" class="hint-sub">
+        If it was shared with your account,
+        <a [routerLink]="['/login']" [queryParams]="{ next: '/galleries/' + slug }">log in</a>
+        to see it.
+      </p>
+    </div>
 
     <app-lightbox
       *ngIf="lightboxIndex() !== null && gallery()"
@@ -663,6 +682,31 @@ import { PhotoComponent } from '../components/photo.component';
         margin: 0.8rem 0 0;
         font-size: 0.88rem;
       }
+      .gate-captcha {
+        margin-top: 0.8rem;
+      }
+      .gate-foot {
+        margin: 1rem 0 0;
+        font-size: 0.78rem;
+        color: var(--color-muted);
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      .hint-sub {
+        font-family: var(--font-body);
+        font-size: 0.9rem;
+      }
+      .hint-sub a {
+        color: var(--color-ink);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
     `,
   ],
 })
@@ -677,11 +721,15 @@ export class GalleryDetailComponent implements OnInit, OnDestroy {
   password = '';
   unlocking = signal(false);
   unlockError = signal('');
-  private slug = '';
+  /** Turnstile token: null until solved ('' when no captcha is configured). */
+  captcha: string | null = null;
+  @ViewChild(TurnstileComponent) turnstile?: TurnstileComponent;
+  slug = '';
 
   constructor(
     private route: ActivatedRoute,
     public api: ApiService,
+    public auth: AuthService,
     private theme: ThemeService,
   ) {}
 
@@ -694,14 +742,15 @@ export class GalleryDetailComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.slug = this.route.snapshot.paramMap.get('slug')!;
-    this.api.getGallery(this.slug).subscribe({
+    // Older builds saved the plaintext password here; never keep it around.
+    this.removeStored(`captionato_gal_pw:${this.slug}`);
+    const token = this.storedToken();
+    this.api.getGallery(this.slug, token).subscribe({
       next: (g) => {
-        this.gallery.set(g);
+        // Still locked with a token → it expired or the password changed.
+        if (g.locked && token) this.removeStored(this.tokenKey());
+        this.show(g);
         this.loading.set(false);
-        this.theme.setGalleryOverride(g.force_theme, g.accent_color ?? null);
-        // If a remembered password unlocks this gallery, apply it silently.
-        if (g.locked) this.tryRememberedUnlock();
-        this.applyDeepLink(g);
       },
       error: () => {
         this.loading.set(false);
@@ -710,61 +759,62 @@ export class GalleryDetailComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Attempt unlock using a previously-accepted password from localStorage. */
-  private tryRememberedUnlock(): void {
-    const stored = this.rememberedPassword(this.slug);
-    if (!stored) return;
-    this.api.unlockGallery(this.slug, stored).subscribe({
-      next: (fresh) => this.gallery.set(fresh),
-      // Stored password no longer works (admin rotated it). Silently forget it.
-      error: () => this.forgetPassword(this.slug),
-    });
+  private show(g: GalleryDetail): void {
+    this.gallery.set(g);
+    this.theme.setGalleryOverride(g.force_theme, g.accent_color ?? null);
+    this.applyDeepLink(g);
   }
 
   submitUnlock(): void {
     const pw = this.password;
-    if (!pw) return;
+    if (!pw || this.captcha === null) return;
     this.unlocking.set(true);
     this.unlockError.set('');
-    this.api.unlockGallery(this.slug, pw).subscribe({
-      next: (fresh) => {
-        this.gallery.set(fresh);
-        this.rememberPassword(this.slug, pw);
+    this.api.unlockGallery(this.slug, pw, this.captcha).subscribe({
+      next: (res) => {
+        if (res.access_token) this.store(this.tokenKey(), res.access_token);
         this.password = '';
         this.unlocking.set(false);
+        this.show(res.gallery);
       },
       error: (e) => {
         this.unlocking.set(false);
+        this.turnstile?.reset(); // captcha tokens are single-use
+        const detail = typeof e.error?.detail === 'string' ? e.error.detail : '';
         this.unlockError.set(
-          e.status === 403 ? 'Wrong password.' : 'Something went wrong. Try again.',
+          e.status === 403
+            ? 'Wrong password.'
+            : (e.status === 429 || e.status === 400) && detail
+              ? detail
+              : 'Something went wrong. Try again.',
         );
       },
     });
   }
 
-  // ── Password memory ── Persist per-slug in localStorage so refresh doesn't
-  // re-prompt. This is a courtesy, not security: the gallery still hits the
-  // server on every load and the token cache is per-browser.
-  private storageKey(slug: string): string {
-    return `captionato_gal_pw:${slug}`;
+  // ── Visitor token ── A gallery-scoped token from the API, kept per slug so
+  // a refresh or return visit doesn't re-prompt. The password is never stored;
+  // changing it on the server ends every saved token.
+  private tokenKey(): string {
+    return `captionato_gal_access:${this.slug}`;
   }
-  private rememberedPassword(slug: string): string | null {
+  private storedToken(): string | null {
     try {
-      return localStorage.getItem(this.storageKey(slug));
+      return localStorage.getItem(this.tokenKey());
     } catch {
       return null;
     }
   }
-  private rememberPassword(slug: string, pw: string): void {
+  private store(key: string, value: string): void {
     try {
-      localStorage.setItem(this.storageKey(slug), pw);
+      localStorage.setItem(key, value);
     } catch {
-      /* private-mode / disabled — fine, they'll re-enter next visit. */
+      /* private mode — they'll re-enter the password next visit */
     }
   }
-  private forgetPassword(slug: string): void {
+  private removeStored(key: string): void {
     try {
-      localStorage.removeItem(this.storageKey(slug));
+      localStorage.removeItem(key);
     } catch {
       /* ignore */
     }

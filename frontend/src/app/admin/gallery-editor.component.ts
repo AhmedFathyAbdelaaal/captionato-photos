@@ -28,7 +28,7 @@ const LAYOUTS: GalleryLayout[] = [
 const THEMES: ForceTheme[] = ['system', 'light', 'dark'];
 const VISIBILITIES: { value: GalleryVisibility; label: string; hint: string }[] = [
   { value: 'assigned', label: 'Assigned', hint: 'Only users you grant it to (Users tab)' },
-  { value: 'password', label: 'Password', hint: 'Granted users, plus approved users with the password' },
+  { value: 'password', label: 'Password', hint: 'Granted users, plus anyone with the password (no account)' },
 ];
 
 /**
@@ -92,27 +92,49 @@ const VISIBILITIES: { value: GalleryVisibility; label: string; hint: string }[] 
               <span class="vt"><b>{{ v.label }}</b><small>{{ v.hint }}</small></span>
             </label>
           </div>
-          <div class="pw-row" *ngIf="g.visibility === 'password'">
-            <label class="grow">
-              {{ g.has_password && !password ? 'Change password (blank keeps current)' : 'Password' }}
-              <input
-                type="text"
-                [(ngModel)]="password"
-                name="pw"
-                autocomplete="off"
-                [placeholder]="g.has_password ? '••••••••' : 'Choose a password'"
-              />
-            </label>
-            <button
-              type="button"
-              class="btn-ghost small"
-              *ngIf="g.has_password"
-              (click)="password = ''; clearPw = true"
-              title="Remove password on save"
-            >
-              Clear
-            </button>
-          </div>
+          <ng-container *ngIf="g.visibility === 'password'">
+            <div class="pw-row">
+              <label class="grow">
+                {{ g.has_password ? 'Change password (blank keeps current)' : 'Password' }}
+                <input
+                  type="text"
+                  [(ngModel)]="password"
+                  name="pw"
+                  autocomplete="off"
+                  spellcheck="false"
+                  [placeholder]="g.has_password ? '••••••••' : 'Choose a password'"
+                />
+              </label>
+              <button
+                type="button"
+                class="btn-ghost small"
+                *ngIf="g.has_password"
+                (click)="removePassword(g)"
+                title="Remove the password: back to Assigned-only on save"
+              >
+                Remove
+              </button>
+            </div>
+            <p class="note" *ngIf="g.has_password">
+              Changing the password signs out everyone who opened it with the old one.
+            </p>
+
+            <span class="lbl">Password visitors can download</span>
+            <div class="checks">
+              <label class="check">
+                <input type="checkbox" [(ngModel)]="g.allow_photo_downloads" name="dl-photos" />
+                <span>Single photos <small>(full-size originals)</small></span>
+              </label>
+              <label class="check">
+                <input type="checkbox" [(ngModel)]="g.allow_zip_download" name="dl-zip" />
+                <span>The whole gallery <small>(one zip)</small></span>
+              </label>
+            </div>
+            <p class="note">People you grant this gallery to can always download here.</p>
+          </ng-container>
+          <p class="note warn" *ngIf="clearPw && g.visibility === 'assigned'">
+            The password will be removed on save. Visitor links stop working.
+          </p>
           <div class="share-row">
             <code class="link">{{ shareLink(g) }}</code>
             <button type="button" class="btn-ghost small" (click)="copyShareLink(g)">Copy</button>
@@ -309,6 +331,15 @@ const VISIBILITIES: { value: GalleryVisibility; label: string; hint: string }[] 
       .vis-opt .vt small { font-size: 0.7rem; color: var(--color-muted); }
       .pw-row { display: flex; align-items: flex-end; gap: 0.5rem; margin-bottom: 0.7rem; }
       .pw-row .grow { flex: 1; margin: 0; }
+      .note { font-size: 0.72rem; color: var(--color-muted); margin: -0.3rem 0 0.7rem; line-height: 1.35; }
+      .note.warn { color: var(--color-accent); margin-top: 0; }
+      .checks { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.6rem; }
+      .settings label.check {
+        flex-direction: row; align-items: center; gap: 0.5rem;
+        margin: 0; font-size: 0.85rem; color: var(--color-ink); cursor: pointer;
+      }
+      .check input { width: 1rem; height: 1rem; padding: 0; accent-color: var(--color-accent); }
+      .check small { color: var(--color-muted); font-size: 0.72rem; }
       .share-row {
         display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.7rem;
         padding: 0.5rem 0.6rem; border: 1px dashed var(--color-border); border-radius: var(--radius);
@@ -511,6 +542,8 @@ export class GalleryEditorComponent implements OnInit {
         force_theme: g.force_theme,
         accent_color: g.accent_color,
         visibility: g.visibility,
+        allow_photo_downloads: g.allow_photo_downloads,
+        allow_zip_download: g.allow_zip_download,
         cover_photo_id: g.cover_photo_id,
         ...pwPatch,
       })
@@ -530,6 +563,14 @@ export class GalleryEditorComponent implements OnInit {
           this.busy.set(false);
         },
       });
+  }
+
+  /** A gallery can't be password-gated without a password, so removing it
+   *  also moves the gallery back to Assigned (applied on save). */
+  removePassword(g: GalleryDetail): void {
+    this.password = '';
+    this.clearPw = true;
+    g.visibility = 'assigned';
   }
 
   deleteGallery(): void {

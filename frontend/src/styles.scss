@@ -29,6 +29,10 @@
   --color-muted: #6a584a;             /* warm text-2, never gray */
   --color-surface: var(--cap-cream-hi);
   --color-border: #d8c9b2;            /* --cap-line */
+  /* Solid accent buttons: a fill + the text that sits on it (≥ 4.5:1). */
+  --color-accent-fill: var(--cap-ember-deep);   /* cream-hi on it ≈ 6.2:1 */
+  --color-accent-fill-hover: var(--cap-ember);
+  --color-on-accent: var(--cap-cream-hi);
 
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-body: 'Hanken Grotesk', system-ui, sans-serif;
@@ -47,6 +51,10 @@
   --color-muted: #a2917d;
   --color-surface: #211b16;
   --color-border: #342c24;
+  /* Bright ember fill reads best with dark ink on it (≈ 5.6:1). */
+  --color-accent-fill: #ef5a4e;
+  --color-accent-fill-hover: #f47b70;
+  --color-on-accent: var(--cap-ink);
 }
 
 /* Follow system preference when no explicit theme is set on <html>. */
@@ -58,6 +66,9 @@
     --color-muted: #a2917d;
     --color-surface: #211b16;
     --color-border: #342c24;
+    --color-accent-fill: #ef5a4e;
+    --color-accent-fill-hover: #f47b70;
+    --color-on-accent: var(--cap-ink);
   }
 }
 

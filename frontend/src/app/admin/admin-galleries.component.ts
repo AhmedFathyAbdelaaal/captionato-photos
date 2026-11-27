@@ -59,7 +59,7 @@ import { PhotoComponent } from '../components/photo.component';
       </ul>
     </section>
 
-    <!-- Password section (also openable by approved users with the password) -->
+    <!-- Password section (also openable by anyone with the password, no account) -->
     <section *ngIf="privateGalleries().length" class="private-band">
       <h2 class="sec private-head">
         <span class="dot priv"></span> Password
@@ -101,9 +101,18 @@ import { PhotoComponent } from '../components/photo.component';
           <span class="mono muted meta">
             /{{ g.slug }} · {{ g.photo_count }} · {{ g.layout }}
           </span>
-          <span class="chip" [attr.data-vis]="g.visibility">
-            <span class="chip-glyph">{{ visGlyph(g.visibility) }}</span>
-            {{ visLabel(g.visibility) }}
+          <span class="chips">
+            <span class="chip" [attr.data-vis]="g.visibility">
+              <span class="chip-glyph">{{ visGlyph(g.visibility) }}</span>
+              {{ visLabel(g.visibility) }}
+            </span>
+            <span
+              class="chip"
+              *ngIf="g.visibility === 'password' && downloadLabel(g) as dl"
+              title="What visitors with the password can download"
+            >
+              ↓ {{ dl }}
+            </span>
           </span>
         </div>
         <div class="ord">
@@ -318,6 +327,11 @@ import { PhotoComponent } from '../components/photo.component';
       }
       .chip-glyph {
         line-height: 1;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
       }
 
       .ord {
@@ -671,6 +685,14 @@ export class AdminGalleriesComponent implements OnInit {
   }
   visGlyph(v: GalleryVisibility): string {
     return { assigned: '●', password: '🔒' }[v];
+  }
+
+  /** Visitor download summary for the row chip; '' hides it (view only). */
+  downloadLabel(g: Gallery): string {
+    if (g.allow_photo_downloads && g.allow_zip_download) return 'photos + zip';
+    if (g.allow_photo_downloads) return 'photos';
+    if (g.allow_zip_download) return 'zip';
+    return '';
   }
 
   shareLink(g: Gallery): string {

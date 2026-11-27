@@ -40,8 +40,9 @@ export const routes: Routes = [
       import('./pages/galleries.component').then((m) => m.GalleriesComponent),
   },
   {
+    // No guard: password galleries open for anyone with the password. The API
+    // decides what each visitor sees (member view, password page, or 404).
     path: 'galleries/:slug',
-    canActivate: [approvedGuard],
     loadComponent: () =>
       import('./pages/gallery-detail.component').then(
         (m) => m.GalleryDetailComponent,

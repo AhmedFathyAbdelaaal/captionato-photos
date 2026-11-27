@@ -77,12 +77,20 @@ class Gallery(Base):
     accent_color: Mapped[str | None] = mapped_column(String(9))  # hex, nullable
     display_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     # assigned: only users granted it (user_galleries) can see it
-    # password: also openable by any approved user who knows the password
+    # password: also openable by anyone who knows the password — no account
+    #           needed (see routers/galleries.py unlock + visitor tokens)
     visibility: Mapped[str] = mapped_column(
         String(15), default="assigned", nullable=False
     )
     # bcrypt hash — populated only when visibility="password".
     password_hash: Mapped[str | None] = mapped_column(Text)
+    # What password visitors may download. Granted users + admin always can.
+    allow_photo_downloads: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
+    allow_zip_download: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

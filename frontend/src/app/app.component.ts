@@ -33,8 +33,8 @@ import { ThemeService } from './services/theme.service';
         <a *ngIf="auth.galleries().length" routerLink="/galleries" routerLinkActive="active">galleries</a>
         <a *ngIf="auth.isAdmin()" routerLink="/admin">admin</a>
         <ng-container *ngIf="!auth.isLoggedIn()">
-          <a routerLink="/login" routerLinkActive="active">log in</a>
-          <a routerLink="/register" class="pill">register</a>
+          <a routerLink="/login" routerLinkActive="active" class="pill pill-ghost">log in</a>
+          <a routerLink="/register" routerLinkActive="active" class="pill pill-solid">register</a>
         </ng-container>
         <button
           *ngIf="auth.isLoggedIn()"
@@ -101,14 +101,42 @@ import { ThemeService } from './services/theme.service';
       nav a.active {
         color: var(--color-ink);
       }
-      .pill {
-        color: var(--color-paper);
-        background: var(--color-accent);
-        padding: 0.3rem 0.8rem;
+      /* Auth buttons. Scoped as nav a.* so they outrank the muted nav-link
+         color above (that override is what made "register" unreadable). */
+      nav a.pill {
+        display: inline-flex;
+        align-items: center;
+        height: 2.1rem; /* matches the theme toggle */
+        padding: 0 0.95rem;
         border-radius: 999px;
+        border: 1px solid transparent;
+        font-weight: 600;
+        line-height: 1;
+        transition: background 0.2s var(--ease), border-color 0.2s var(--ease),
+          color 0.2s var(--ease);
       }
-      nav a.pill:hover {
-        color: var(--color-paper);
+      nav a.pill-ghost {
+        color: var(--color-ink);
+        border-color: var(--color-border);
+      }
+      nav a.pill-ghost:hover,
+      nav a.pill-ghost.active {
+        color: var(--color-ink);
+        border-color: var(--color-ink);
+      }
+      nav a.pill-solid {
+        color: var(--color-on-accent);
+        background: var(--color-accent-fill);
+      }
+      nav a.pill-solid:hover,
+      nav a.pill-solid.active {
+        color: var(--color-on-accent);
+        background: var(--color-accent-fill-hover);
+      }
+      nav a.pill:focus-visible,
+      .toggle:focus-visible {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 2px;
       }
       .linkish {
         background: none;

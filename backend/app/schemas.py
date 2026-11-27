@@ -138,6 +138,9 @@ class GalleryBase(BaseModel):
     force_theme: str = "system"
     accent_color: str | None = None
     visibility: GalleryVisibility = "assigned"
+    # What password visitors may download (granted users + admin always can).
+    allow_photo_downloads: bool = False
+    allow_zip_download: bool = False
 
 
 class GalleryCreate(GalleryBase):
@@ -155,6 +158,8 @@ class GalleryUpdate(BaseModel):
     accent_color: str | None = None
     display_order: int | None = None
     visibility: GalleryVisibility | None = None
+    allow_photo_downloads: bool | None = None
+    allow_zip_download: bool | None = None
     # Only sent when the admin wants to change the password (or set one when
     # switching to password visibility). Empty string clears it.
     password: str | None = Field(default=None, max_length=200)
@@ -181,12 +186,23 @@ class GalleryDetailOut(GalleryOut):
     # Comments on the gallery as a whole (not on its photos).
     comment_count: int = 0
     # True when the caller has NOT unlocked a password-gated gallery. When true,
-    # `photos` is empty and only name/description/cover are populated.
+    # `photos` is empty, there's no cover, and only name/description are set.
     locked: bool = False
 
 
 class GalleryUnlock(BaseModel):
     password: str = Field(min_length=1, max_length=200)
+    turnstile_token: str | None = None
+
+
+class GalleryUnlockOut(BaseModel):
+    """A successful unlock: the full gallery plus a visitor token. The client
+    sends the token back as `X-Gallery-Access` on later loads, so the visitor
+    doesn't re-enter the password (the password itself is never stored).
+    Members (admin / granted) need no token, so theirs is null."""
+    access_token: str | None = None
+    expires_at: datetime | None = None
+    gallery: GalleryDetailOut
 
 
 class ReorderRequest(BaseModel):

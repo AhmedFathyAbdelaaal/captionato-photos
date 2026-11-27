@@ -284,6 +284,13 @@ docker compose up --build             # frontend :8080, backend :8000, postgres
 
 Optional: `THUMB_MAX_EDGE` (default 1600), `JWT_EXPIRE_MINUTES` (default 1 week).
 
+Password galleries (anyone with the password can open them, no account):
+`GALLERY_ACCESS_DAYS` (default 30) is how long a visitor stays unlocked;
+`GALLERY_UNLOCK_MAX_FAILURES` / `GALLERY_UNLOCK_MAX_FAILURES_GLOBAL` /
+`GALLERY_UNLOCK_WINDOW_MINUTES` (5 / 20 / 15) rate-limit wrong guesses per
+visitor IP; `TRUSTED_PROXY_HOPS` (default 1, for Coolify's Traefik; set 2 if
+Cloudflare proxying is on too) tells the limiter where the real client IP is.
+
 ### Frontend
 
 | Variable | Description | Example |

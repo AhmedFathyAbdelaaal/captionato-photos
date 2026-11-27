@@ -16,6 +16,7 @@ import {
   Gallery,
   GalleryDetail,
   GalleryInput,
+  GalleryUnlockResult,
   Me,
   OneOffUpload,
   Photo,
@@ -212,8 +213,10 @@ export class ApiService {
   getAdminGalleries(): Observable<Gallery[]> {
     return this.http.get<Gallery[]>(`${this.base}/galleries/admin`);
   }
-  getGallery(slug: string): Observable<GalleryDetail> {
-    return this.http.get<GalleryDetail>(`${this.base}/galleries/${slug}`);
+  /** `accessToken` is a password visitor's token from unlockGallery(). */
+  getGallery(slug: string, accessToken?: string | null): Observable<GalleryDetail> {
+    const headers = accessToken ? { 'X-Gallery-Access': accessToken } : undefined;
+    return this.http.get<GalleryDetail>(`${this.base}/galleries/${slug}`, { headers });
   }
   /** Admin detail by id — always full, regardless of visibility/password. */
   getAdminGallery(id: string): Observable<GalleryDetail> {
@@ -226,10 +229,16 @@ export class ApiService {
     );
   }
   /** Try to unlock a password-gated gallery; 403 on wrong password. */
-  unlockGallery(slug: string, password: string): Observable<GalleryDetail> {
-    return this.http.post<GalleryDetail>(
+  /** Open a password gallery. Works without an account; rate-limited and
+   *  Turnstile-checked server-side. */
+  unlockGallery(
+    slug: string,
+    password: string,
+    turnstile_token: string | null,
+  ): Observable<GalleryUnlockResult> {
+    return this.http.post<GalleryUnlockResult>(
       `${this.base}/galleries/${slug}/unlock`,
-      { password },
+      { password, turnstile_token },
     );
   }
   createGallery(body: GalleryInput): Observable<Gallery> {

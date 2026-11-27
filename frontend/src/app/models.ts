@@ -77,8 +77,8 @@ export type GalleryLayout =
 
 export type ForceTheme = 'system' | 'light' | 'dark';
 
-/** assigned: only users granted it can see it · password: also any approved
- *  user who knows the password. */
+/** assigned: only users granted it can see it · password: also anyone who
+ *  knows the password — no account needed. */
 export type GalleryVisibility = 'assigned' | 'password';
 
 export interface Gallery {
@@ -91,6 +91,10 @@ export interface Gallery {
   force_theme: ForceTheme;
   accent_color?: string | null;
   visibility: GalleryVisibility;
+  /** Password visitors may download single originals. */
+  allow_photo_downloads: boolean;
+  /** Password visitors may download the whole-gallery zip. */
+  allow_zip_download: boolean;
   display_order: number;
   created_at: string;
   photo_count: number;
@@ -109,6 +113,14 @@ export interface GalleryDetail extends Gallery {
   social?: boolean;
   /** Comments on the gallery as a whole. */
   comment_count?: number;
+}
+
+/** A successful password unlock. The visitor token (null for members) is sent
+ *  back as X-Gallery-Access so the password never has to be stored. */
+export interface GalleryUnlockResult {
+  access_token: string | null;
+  expires_at: string | null;
+  gallery: GalleryDetail;
 }
 
 // ── Collage maker ──
@@ -190,6 +202,8 @@ export interface GalleryInput {
   accent_color?: string | null;
   display_order?: number;
   visibility?: GalleryVisibility;
+  allow_photo_downloads?: boolean;
+  allow_zip_download?: boolean;
   /** Plaintext — hashed server-side. Empty string clears an existing password. */
   password?: string | null;
 }

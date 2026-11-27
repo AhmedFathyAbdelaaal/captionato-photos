@@ -31,6 +31,20 @@ class Settings(BaseSettings):
     # signed URL lives between IMAGE_URL_TTL_HOURS and 1.5x that.
     IMAGE_URL_TTL_HOURS: int = 24
 
+    # ── Password galleries ──
+    # How long a visitor stays unlocked after entering a gallery password.
+    # Changing or removing the password ends every visitor session at once.
+    GALLERY_ACCESS_DAYS: int = 30
+    # Wrong-password attempts allowed per visitor (IP) per gallery, and per
+    # visitor across all galleries, inside the window. Over that → HTTP 429.
+    GALLERY_UNLOCK_MAX_FAILURES: int = 5
+    GALLERY_UNLOCK_MAX_FAILURES_GLOBAL: int = 20
+    GALLERY_UNLOCK_WINDOW_MINUTES: int = 15
+    # Reverse proxies in front of the API that append to X-Forwarded-For
+    # (Coolify's Traefik = 1; add one if Cloudflare proxying is on). Used to
+    # find the real client IP for rate limiting. 0 = use the TCP peer address.
+    TRUSTED_PROXY_HOPS: int = 1
+
     # ── Image storage (mapped to a Coolify persistent volume) ──
     PHOTOS_ORIGINAL_PATH: str = "/data/photos/originals"
     PHOTOS_THUMB_PATH: str = "/data/photos/thumbs"
