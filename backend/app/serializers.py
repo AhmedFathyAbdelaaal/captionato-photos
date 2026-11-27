@@ -152,6 +152,7 @@ def gallery_out(gallery: Gallery, cover: Photo | None = None) -> GalleryOut:
         visibility=gallery.visibility,
         allow_photo_downloads=gallery.allow_photo_downloads,
         allow_zip_download=gallery.allow_zip_download,
+        share_enabled=gallery.share_enabled,
         display_order=gallery.display_order,
         created_at=gallery.created_at,
         photo_count=len(gallery.photo_links),

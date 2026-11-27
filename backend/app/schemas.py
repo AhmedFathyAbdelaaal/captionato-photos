@@ -141,6 +141,8 @@ class GalleryBase(BaseModel):
     # What password visitors may download (granted users + admin always can).
     allow_photo_downloads: bool = False
     allow_zip_download: bool = False
+    # Show a Share button on the gallery page.
+    share_enabled: bool = False
 
 
 class GalleryCreate(GalleryBase):
@@ -160,6 +162,7 @@ class GalleryUpdate(BaseModel):
     visibility: GalleryVisibility | None = None
     allow_photo_downloads: bool | None = None
     allow_zip_download: bool | None = None
+    share_enabled: bool | None = None
     # Only sent when the admin wants to change the password (or set one when
     # switching to password visibility). Empty string clears it.
     password: str | None = Field(default=None, max_length=200)

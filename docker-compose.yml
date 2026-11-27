@@ -29,6 +29,8 @@ services:
       PHOTOS_DISPLAY_PATH: /data/photos/display
       COLLAGE_ONEOFF_PATH: /data/photos/collage-oneoffs
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080,http://localhost:4200}
+      # Public site URL for link-preview tags (defaults to the first origin above).
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
     volumes:
       - photos:/data/photos
     ports:
@@ -41,6 +43,8 @@ services:
     restart: unless-stopped
     environment:
       API_BASE_URL: ${API_BASE_URL:-http://localhost:8000}
+      # nginx proxies link previews (/og/*) to the API over the compose network.
+      API_INTERNAL_URL: http://backend:8000
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
     ports:
       - "8080:80"

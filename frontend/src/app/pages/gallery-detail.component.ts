@@ -41,14 +41,27 @@ import { PhotoComponent } from '../components/photo.component';
         <h1>{{ g.name }}</h1>
         <div class="accent-rule"></div>
         <p *ngIf="g.description">{{ g.description }}</p>
-        <a
-          class="download-all"
-          *ngIf="g.download_all_url && !g.locked"
-          [href]="api.imageUrl(g.download_all_url)"
-          [attr.download]="g.slug + '.zip'"
-        >
-          ↓ Download all <span class="mono">{{ g.photos.length }}</span>
-        </a>
+        <div class="head-actions" *ngIf="(g.download_all_url && !g.locked) || g.share_enabled">
+          <a
+            class="action"
+            *ngIf="g.download_all_url && !g.locked"
+            [href]="api.imageUrl(g.download_all_url)"
+            [attr.download]="g.slug + '.zip'"
+          >
+            ↓ Download all <span class="mono">{{ g.photos.length }}</span>
+          </a>
+          <button class="action" type="button" *ngIf="g.share_enabled" (click)="share(g)">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+              <path
+                d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"
+                fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round"
+              />
+            </svg>
+            {{ shareLabel() }}
+          </button>
+        </div>
+        <span class="sr-only" role="status">{{ shareLabel() === 'Share' ? '' : shareLabel() }}</span>
       </header>
 
       <!-- Password page for locked galleries — no account needed -->
@@ -290,12 +303,19 @@ import { PhotoComponent } from '../components/photo.component';
         font-size: 0.85rem;
         margin: 2rem 0 0;
       }
-      .download-all {
+      .head-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.6rem;
+        margin-top: 1.2rem;
+      }
+      .action {
         display: inline-flex;
         align-items: center;
         gap: 0.45rem;
-        margin-top: 1.2rem;
         padding: 0.45rem 1rem;
+        background: transparent;
         border: 1px solid var(--color-border);
         border-radius: 999px;
         font-family: var(--font-display);
@@ -303,10 +323,14 @@ import { PhotoComponent } from '../components/photo.component';
         color: var(--color-ink);
         transition: border-color 0.2s var(--ease);
       }
-      .download-all:hover {
+      .action:hover {
         border-color: var(--color-accent);
       }
-      .download-all .mono {
+      .action:focus-visible {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 2px;
+      }
+      .action .mono {
         font-size: 0.75rem;
         color: var(--color-muted);
       }
@@ -820,8 +844,39 @@ export class GalleryDetailComponent implements OnInit, OnDestroy {
     }
   }
 
+  // ── Share ── The clean gallery link (never the visitor's token): the
+  // recipient still needs the password or an account. Uses the phone's share
+  // sheet where there is one, otherwise copies the link.
+  shareLabel = signal('Share');
+  private shareTimer: ReturnType<typeof setTimeout> | null = null;
+
+  async share(g: GalleryDetail): Promise<void> {
+    const url = `${window.location.origin}/galleries/${g.slug}`;
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: g.name, text: g.description || g.name, url });
+        return;
+      } catch (e) {
+        if ((e as DOMException)?.name === 'AbortError') return; // user closed the sheet
+      }
+    }
+    if (await copyText(url)) {
+      this.flashShare('Link copied');
+    } else {
+      // Clipboard blocked (some in-app browsers): let them copy it by hand.
+      window.prompt('Copy this link:', url);
+    }
+  }
+
+  private flashShare(label: string): void {
+    this.shareLabel.set(label);
+    if (this.shareTimer) clearTimeout(this.shareTimer);
+    this.shareTimer = setTimeout(() => this.shareLabel.set('Share'), 2200);
+  }
+
   ngOnDestroy(): void {
     this.theme.clearGalleryOverride();
+    if (this.shareTimer) clearTimeout(this.shareTimer);
   }
 
   open(index: number): void {
@@ -894,5 +949,29 @@ export class GalleryDetailComponent implements OnInit, OnDestroy {
   openPhoto(p: Photo): void {
     const idx = this.gallery()?.photos.findIndex((x) => x.id === p.id) ?? -1;
     if (idx >= 0) this.lightboxIndex.set(idx);
+  }
+}
+
+/** Copy to the clipboard: the async Clipboard API, falling back to the legacy
+ *  execCommand path where that's blocked. Resolves false if both fail. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      ta.remove();
+    }
   }
 }

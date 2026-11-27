@@ -291,11 +291,21 @@ Password galleries (anyone with the password can open them, no account):
 visitor IP; `TRUSTED_PROXY_HOPS` (default 1, for Coolify's Traefik; set 2 if
 Cloudflare proxying is on too) tells the limiter where the real client IP is.
 
+Link previews: `PUBLIC_SITE_URL` (e.g. `https://photos.captionato.tech`) is
+the site address used in gallery preview tags; it defaults to the first
+`ALLOWED_ORIGINS` entry, so it only needs setting if that isn't the site.
+
 ### Frontend
 
 | Variable | Description | Example |
 |---|---|---|
 | `API_BASE_URL` | Backend base URL (baked into `config.json` at start) | `https://api.photos.captionato.tech` |
+| `API_INTERNAL_URL` | Optional. Where nginx reaches the API for gallery link previews (`/og/*`); defaults to `API_BASE_URL` | `http://backend:8000` |
+
+Shared gallery links get rich previews (name, description, protection badge,
+blurred-cover card): nginx sends link-preview bots (WhatsApp, iMessage, Slack,
+Discord, X…) for `/galleries/<slug>` to the API's `/og/galleries/<slug>` tag
+page, and proxies `/og/*` so the card image is served from the site's domain.
 
 ---
 

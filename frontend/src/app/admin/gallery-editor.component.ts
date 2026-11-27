@@ -135,10 +135,30 @@ const VISIBILITIES: { value: GalleryVisibility; label: string; hint: string }[] 
           <p class="note warn" *ngIf="clearPw && g.visibility === 'assigned'">
             The password will be removed on save. Visitor links stop working.
           </p>
+          <span class="lbl">Sharing</span>
           <div class="share-row">
             <code class="link">{{ shareLink(g) }}</code>
             <button type="button" class="btn-ghost small" (click)="copyShareLink(g)">Copy</button>
           </div>
+          <div class="checks">
+            <label class="check">
+              <input type="checkbox" [(ngModel)]="g.share_enabled" name="share-btn" />
+              <span>Show a Share button on the gallery page</span>
+            </label>
+          </div>
+          <figure class="og-preview" *ngIf="!previewFailed">
+            <img
+              [src]="previewCardUrl(g)"
+              alt="Link preview card for this gallery"
+              width="1200"
+              height="630"
+              loading="lazy"
+              (error)="previewFailed = true"
+            />
+            <figcaption>
+              Link preview (WhatsApp, iMessage, Slack…). The cover is blurred, so no photo is revealed.
+            </figcaption>
+          </figure>
 
           <!-- Accent -->
           <span class="lbl">Accent color</span>
@@ -340,6 +360,13 @@ const VISIBILITIES: { value: GalleryVisibility; label: string; hint: string }[] 
       }
       .check input { width: 1rem; height: 1rem; padding: 0; accent-color: var(--color-accent); }
       .check small { color: var(--color-muted); font-size: 0.72rem; }
+      .og-preview { margin: 0 0 0.9rem; }
+      .og-preview img {
+        display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630;
+        border-radius: var(--radius); border: 1px solid var(--color-border);
+        background: var(--cap-ink);
+      }
+      .og-preview figcaption { font-size: 0.72rem; color: var(--color-muted); margin-top: 0.35rem; line-height: 1.35; }
       .share-row {
         display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.7rem;
         padding: 0.5rem 0.6rem; border: 1px dashed var(--color-border); border-radius: var(--radius);
@@ -502,6 +529,7 @@ export class GalleryEditorComponent implements OnInit {
     this.api.getAdminGallery(id).subscribe({
       next: (g) => {
         this.gallery.set(g);
+        this.savedSlug = g.slug;
         this.loading.set(false);
       },
       error: () => {
@@ -544,6 +572,7 @@ export class GalleryEditorComponent implements OnInit {
         visibility: g.visibility,
         allow_photo_downloads: g.allow_photo_downloads,
         allow_zip_download: g.allow_zip_download,
+        share_enabled: g.share_enabled,
         cover_photo_id: g.cover_photo_id,
         ...pwPatch,
       })
@@ -555,6 +584,7 @@ export class GalleryEditorComponent implements OnInit {
           );
           this.password = '';
           this.clearPw = false;
+          this.refreshPreview();
           this.busy.set(false);
           this.flashSaved();
         },
@@ -586,7 +616,10 @@ export class GalleryEditorComponent implements OnInit {
     const next = g.cover_photo_id === p.id ? null : p.id;
     this.gallery.update((cur) => (cur ? { ...cur, cover_photo_id: next } : cur));
     this.api.updateGallery(g.id, { cover_photo_id: next }).subscribe({
-      next: () => this.flashSaved(),
+      next: () => {
+        this.refreshPreview();
+        this.flashSaved();
+      },
       error: () => this.error.set('Could not set cover.'),
     });
   }
@@ -724,6 +757,21 @@ export class GalleryEditorComponent implements OnInit {
   visGlyph(v: GalleryVisibility): string {
     return { assigned: '●', password: '🔒' }[v];
   }
+  // ── Link preview card ── Rendered by the API (og/galleries/<slug>/card.jpg);
+  // the bust param re-fetches it after a save changes what's drawn.
+  previewFailed = false;
+  private previewBust = Date.now();
+  previewCardUrl(g: Gallery): string {
+    return `${this.api.base}/og/galleries/${this.savedSlug ?? g.slug}/card.jpg?t=${this.previewBust}`;
+  }
+  private refreshPreview(): void {
+    this.savedSlug = this.gallery()?.slug ?? null;
+    this.previewBust = Date.now();
+    this.previewFailed = false;
+  }
+  /** The slug as last saved (the preview URL must not follow unsaved edits). */
+  private savedSlug: string | null = null;
+
   shareLink(g: Gallery): string {
     return `${window.location.origin}/galleries/${g.slug}`;
   }

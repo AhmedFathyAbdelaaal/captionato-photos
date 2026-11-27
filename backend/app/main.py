@@ -9,7 +9,7 @@ from sqlalchemy import select
 from .config import settings
 from .database import SessionLocal
 from .models import User
-from .routers import auth, collages, galleries, photos, posts, social, users
+from .routers import auth, collages, galleries, og, photos, posts, social, users
 from .routers.collages import sweep_abandoned_one_offs
 from .security import hash_password
 
@@ -82,6 +82,7 @@ app.include_router(collages.router)
 app.include_router(posts.router)
 app.include_router(users.router)
 app.include_router(social.router)
+app.include_router(og.router)
 
 
 @app.get("/health")

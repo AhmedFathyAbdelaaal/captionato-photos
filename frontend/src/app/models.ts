@@ -95,6 +95,8 @@ export interface Gallery {
   allow_photo_downloads: boolean;
   /** Password visitors may download the whole-gallery zip. */
   allow_zip_download: boolean;
+  /** Show a Share button on the gallery page. */
+  share_enabled: boolean;
   display_order: number;
   created_at: string;
   photo_count: number;
@@ -204,6 +206,7 @@ export interface GalleryInput {
   visibility?: GalleryVisibility;
   allow_photo_downloads?: boolean;
   allow_zip_download?: boolean;
+  share_enabled?: boolean;
   /** Plaintext — hashed server-side. Empty string clears an existing password. */
   password?: string | null;
 }

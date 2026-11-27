@@ -45,6 +45,16 @@ class Settings(BaseSettings):
     # find the real client IP for rate limiting. 0 = use the TCP peer address.
     TRUSTED_PROXY_HOPS: int = 1
 
+    # ── Link previews ──
+    # Public site URL used in Open Graph tags (og:url / og:image), e.g.
+    # "https://photos.captionato.tech". Empty = the first ALLOWED_ORIGINS entry.
+    PUBLIC_SITE_URL: str = ""
+
+    @property
+    def public_site_url(self) -> str:
+        url = self.PUBLIC_SITE_URL or next(iter(self.allowed_origins_list), "")
+        return url.rstrip("/")
+
     # ── Image storage (mapped to a Coolify persistent volume) ──
     PHOTOS_ORIGINAL_PATH: str = "/data/photos/originals"
     PHOTOS_THUMB_PATH: str = "/data/photos/thumbs"
